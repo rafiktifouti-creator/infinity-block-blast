@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مساعد Block Blast</title>
+<meta name="claude:search" content="أداة تقترح أفضل حركة في لعبة ألغاز المكعبات Block Blast. ترسم اللوحة 8×8 والقطع الثلاث فتظهر ترتيب وضعها خطوة بخطوة. Block Blast solver.">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--bg:#e8edfb;--panel:#fff;--ink:#17214a;--cell:#d3dbf3;--fill:#4a63c9;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#141c3f;--panel:#1f2955;--ink:#eef1ff;--cell:#2d3970;--fill:#7f97ff;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#141c3f;--panel:#1f2955;--ink:#eef1ff;--cell:#2d3970;--fill:#7f97ff;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Readex Pro',Tahoma,sans-serif}
+html,body{height:100%;overflow:hidden}
+main{height:100%;max-width:520px;margin:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+h1{font-size:1.15rem;margin:0;text-align:center}
+#stage{flex:1;min-height:0;min-width:0;container-type:size;display:grid;place-items:center}
+#stage .g{width:min(100cqw,100cqh);grid-template-columns:repeat(8,1fr)}
+#stage .g[hidden]{display:none}
+#out{font-size:.85rem;line-height:1.5;min-height:2.6em;margin:6px 0;text-align:center}
+[hidden]{display:none!important}
+@media(orientation:landscape){main{max-width:1100px;display:grid;grid-template-columns:minmax(0,1fr) clamp(250px,36vw,380px);grid-template-rows:auto minmax(0,1fr);column-gap:16px}#stage{grid-row:1/3;grid-column:2;height:100%;width:100%}h1{grid-column:1}#side{grid-column:1;align-self:center}}
+.g{display:grid;gap:3px;direction:ltr;touch-action:none;background:var(--panel);padding:6px;border-radius:10px}
+.g i{aspect-ratio:1;background:var(--cell);border-radius:4px}
+.g i.on{background:var(--fill);box-shadow:inset 0 -3px #0003}
+.g i.a{background:#ffb020}.g i.b{background:#18bfa5}.g i.c{background:#f2568b}
+.g i.x{outline:2px dashed var(--ink);outline-offset:-3px}
+.ps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ps .g{grid-template-columns:repeat(5,1fr);gap:2px;padding:4px}
+button{font:600 1rem 'Readex Pro',Tahoma,sans-serif;border:0;border-radius:10px;padding:9px;cursor:pointer;background:var(--panel);color:var(--ink)}
+button.main{background:#ffb020;color:#17214a}
+.row{display:flex;gap:8px;margin-top:8px}.row button{flex:1}button:disabled{opacity:.4}
+</style>
+</head>
+<body>
+<main>
+<h1>مساعد Block Blast</h1>
+<div id="stage"><div class="g" id="board"></div><div class="g" id="view" hidden></div></div>
+<div id="side">
+<div class="ps" id="pieces"></div>
+<div id="out" aria-live="polite"></div>
+<div id="ctrl">
+<div class="row"><button class="main" id="solve">أعطني أفضل حركة</button></div>
+<div class="row"><button id="cp">امسح القطع</button><button id="cb">امسح اللوحة</button></div>
+</div>
+<div id="nav" hidden>
+<div class="row"><button id="prev">السابقة</button><button id="next">التالية</button></div>
+<div class="row"><button id="back">تعديل</button><button class="main" id="apply">طبّقت، حدّث اللوحة</button></div>
+</div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let board=Array(64).fill(0),pieces=[0,1,2].map(()=>Array(25).fill(0)),paint=null,result=null;
+try{const s=JSON.parse(localStorage.getItem('bb'));if(s&&s.length==64)board=s}catch(e){}
+const save=()=>{try{localStorage.setItem('bb',JSON.stringify(board))}catch(e){}};
+function grid(el,data,cls){
+  data.forEach((v,i)=>{const c=document.createElement('i');c.tabIndex=0;c.className=v?cls:'';
+    const set=val=>{data[i]=val;c.className=val?cls:'';close();save()};
+    c.onpointerdown=e=>{e.preventDefault();c.releasePointerCapture(e.pointerId);paint={data,val:data[i]?0:1};set(paint.val)};
+    c.onpointerenter=()=>{if(paint&&paint.data===data)set(paint.val)};
+    c.onkeydown=e=>{if(e.key==' '||e.key=='Enter'){e.preventDefault();set(data[i]?0:1)}};
+    el.appendChild(c)});
+}
+onpointerup=onpointercancel=()=>paint=null;
+function draw(){
+  $('board').textContent='';grid($('board'),board,'on');
+  $('pieces').textContent='';
+  pieces.forEach((p,n)=>{const d=document.createElement('div');d.className='g';grid(d,p,'abc'[n]);$('pieces').appendChild(d)});
+}
+function shape(p,n){
+  const c=[];p.forEach((v,i)=>v&&c.push([i/5|0,i%5]));
+  if(!c.length)return null;
+  const r0=Math.min(...c.map(a=>a[0])),c0=Math.min(...c.map(a=>a[1]));
+  const cells=c.map(a=>[a[0]-r0,a[1]-c0]);
+  const h=Math.max(...cells.map(a=>a[0]))+1,w=Math.max(...cells.map(a=>a[1]))+1;
+  const rows=Array(h).fill(0);cells.forEach(([r,k])=>rows[r]|=1<<k);
+  return{n,cells,rows,h,w};
+}
+function place(b,s,r,c){
+  for(let i=0;i<s.h;i++)if(b[r+i]&(s.rows[i]<<c))return null;
+  const nb=b.slice();for(let i=0;i<s.h;i++)nb[r+i]|=s.rows[i]<<c;
+  let col=255;const full=[];
+  for(let i=0;i<8;i++){col&=nb[i];if(nb[i]==255)full.push(i)}
+  full.forEach(i=>nb[i]=0);
+  let lines=full.length;
+  if(col){for(let i=0;i<8;i++)nb[i]&=~col;for(let x=col;x;x&=x-1)lines++}
+  return{b:nb,lines,full,col};
+}
+const bits=new Uint8Array(256);for(let i=1;i<256;i++)bits[i]=bits[i>>1]+(i&1);
+function score(b){
+  let s=0,prev=255;
+  for(let i=0;i<8;i++){
+    const r=b[i],e=~r&255;
+    s+=bits[e]*4;
+    s-=bits[(r^(r>>1))&127]*2+bits[r^prev]*2;
+    const up=i?b[i-1]:255,dn=i<7?b[i+1]:255;
+    s-=bits[e&up&dn&((r<<1|1)&255)&(r>>1|128)]*12;
+    prev=r;
+    let h=e&(e>>1)&(e>>2);
+    if(i<6)s+=bits[h&~(b[i+1]|b[i+1]>>1|b[i+1]>>2)&~(b[i+2]|b[i+2]>>1|b[i+2]>>2)&63]*3;
+    s+=bits[h&(e>>3)&(e>>4)]*2;
+  }
+  return s-bits[255^prev]*2;
+}
+function solve(start,shapes){
+  let best={count:-1,val:-1e9,moves:[]};
+  const used=[],moves=[];
+  (function go(b,val){
+    let moved=false;
+    if(moves.length<shapes.length)shapes.forEach((s,k)=>{
+      if(used[k])return;
+      used[k]=true;
+      for(let r=0;r<=8-s.h;r++)for(let c=0;c<=8-s.w;c++){
+        const m=place(b,s,r,c);if(!m)continue;
+        moved=true;moves.push({s,r,c,before:b,m});
+        go(m.b,val+m.lines*m.lines*10+m.lines*20);
+        moves.pop();
+      }
+      used[k]=false;
+    });
+    if(!moved){
+      const t=val+score(b);
+      if(moves.length>best.count||(moves.length==best.count&&t>best.val))best={count:moves.length,val:t,moves:moves.slice(),end:b};
+    }
+  })(start,0);
+  return best;
+}
+const HINT='ارسم اللوحة، ثم ارسم كل قطعة في خانتها.';
+function close(){result=null;$('view').hidden=$('nav').hidden=true;$('board').hidden=$('ctrl').hidden=false;$('out').textContent=HINT}
+function step(i){
+    const res=result.res,mv=res.moves[i],g=$('view');result.i=i;g.textContent='';
+    $('out').textContent=(res.count<result.total?'لا يمكن وضع كل القطع. ':'')+'الخطوة '+(i+1)+' من '+res.count+': ضع القطعة الملوّنة'+(mv.m.lines?' (تمسح '+mv.m.lines+' من الخطوط)':'');
+    $('prev').disabled=!i;$('next').disabled=i==res.count-1;
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+      const e=document.createElement('i');
+      const isNew=mv.s.cells.some(([a,k])=>a+mv.r==r&&k+mv.c==c);
+      e.className=isNew?'abc'[mv.s.n]:(mv.before[r]>>c&1?'on':'');
+      if(mv.m.full.includes(r)||mv.m.col>>c&1)e.className+=' x';
+      g.appendChild(e);
+    }
+}
+function show(res,total){
+  if(!res.count){$('out').textContent='لا توجد أي حركة ممكنة.';return}
+  result={res,total};$('board').hidden=$('ctrl').hidden=true;$('view').hidden=$('nav').hidden=false;step(0);
+}
+$('prev').onclick=()=>step(result.i-1);
+$('next').onclick=()=>step(result.i+1);
+$('back').onclick=()=>close();
+$('apply').onclick=()=>{const end=result.res.end;board=board.map((_,i)=>end[i/8|0]>>(i%8)&1);pieces.forEach(p=>p.fill(0));save();draw();close()};
+$('solve').onclick=()=>{
+  const shapes=pieces.map(shape).filter(Boolean);
+  if(!shapes.length){$('out').textContent='ارسم قطعة واحدة على الأقل في خانات القطع.';return}
+  const rows=Array.from({length:8},(_,r)=>board.slice(r*8,r*8+8).reduce((a,v,c)=>a|(v?1<<c:0),0));
+  $('out').textContent='جارٍ الحساب…';
+  setTimeout(()=>show(solve(rows,shapes),shapes.length),30);
+};
+$('cp').onclick=()=>{pieces.forEach(p=>p.fill(0));draw();close()};
+$('cb').onclick=()=>{board.fill(0);save();draw();close()};
+draw();close();
+</script>
+</body>
+</html>
