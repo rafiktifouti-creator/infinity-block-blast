@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>مساعد Block Blast</title>
+<title>Infinity Block Blast</title>
 <meta name="claude:search" content="أداة تقترح أفضل حركة في لعبة ألغاز المكعبات Block Blast. ترسم اللوحة 8×8 والقطع الثلاث فتظهر ترتيب وضعها خطوة بخطوة. Block Blast solver.">
 <link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600&display=swap" rel="stylesheet">
+<link rel="icon" href="images.jpeg">
 <style>
 :root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0);--bg:#3b5198;--panel:#27366b;--ink:#fff;--cell:#1f2b57;--fill:#5b8cff;--line:#ffffff1f;color-scheme:dark}
 *{box-sizing:border-box}
@@ -36,7 +37,7 @@ button.main{background:#ffb020;color:#17214a}
 </head>
 <body>
 <main>
-<h1>مساعد Block Blast</h1>
+<h1>infinity Block Blast</h1>
 <div id="stage"><div class="g" id="board"></div><div class="g" id="view" hidden></div></div>
 <div id="side">
 <div class="ps" id="pieces"></div>
@@ -174,7 +175,7 @@ $('solve').onclick=()=>{
 };
 $('cp').onclick=()=>{pieces.forEach(p=>p.fill(0));draw();close()};
 $('cb').onclick=()=>{board.fill(0);save();draw();close()};
-['11','1/1','111','1/1/1','1111','1/1/1/1','11111','1/1/1/1/1','11/11','111/111/111','111/111','11/11/11',
+['1','11','1/1','111','1/1/1','1111','1/1/1/1','11111','1/1/1/1/1','11/11','111/111/111','111/111','11/11/11',
 '10/11','01/11','11/10','11/01','100/100/111','001/001/111','111/100/100','111/001/001',
 '10/10/11','01/01/11','11/10/10','11/01/01','100/111','001/111','111/100','111/001',
 '111/010','010/111','10/11/10','01/11/01','011/110','110/011','10/11/01','01/11/10','10/01','01/10','100/010/001','001/010/100'
